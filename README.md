@@ -1,36 +1,80 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Build a Claude Managed Agent on Vercel
 
-## Getting Started
+A hands-on workshop where you build a real-time chat app powered by [Claude Managed Agents](https://platform.claude.com/docs/en/managed-agents/overview) and [Vercel Workflows](https://vercel.com/docs/workflow) — guided by a coding agent.
 
-First, run the development server:
+## What you'll build
+
+A chat interface where Claude can run tools, browse the web, and stream responses back in real-time. The backend uses a durable Vercel Workflow that polls the Anthropic events API, streams results via SSE, and pauses between turns with zero compute cost.
+
+## Getting started
+
+### 1. Clone the starter branch
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+git clone https://github.com/mbaiza27/WRKSHP-workflows-claudema.git --branch starter
+cd WRKSHP-workflows-claudema
+pnpm install
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 2. Open the workshop guide
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Everything you need is in [`WORKSHOP.md`](./WORKSHOP.md). It walks you through each step with your coding agent (Claude Code, Cursor, etc.).
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### 3. Prerequisites
 
-## Learn More
+Before starting, make sure you have:
 
-To learn more about Next.js, take a look at the following resources:
+- [Claude Code](https://docs.anthropic.com/en/docs/claude-code/overview) or another coding agent
+- A [Vercel](https://vercel.com) account
+- An [Anthropic](https://console.anthropic.com) account with **credits loaded**
+- A Managed Agent created in the Anthropic console (you'll need the Agent ID and Environment ID)
+- Node.js 20+ and pnpm
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Branches
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Branch | Description |
+|--------|-------------|
+| `starter` | Scaffolding only — clone this to follow the workshop |
+| `main` | Completed reference implementation — check this if you get stuck |
 
-## Deploy on Vercel
+## Tech stack
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- **Next.js 16** with React 19
+- **Vercel Workflows** for durable agent orchestration
+- **Anthropic Managed Agents** for the AI runtime
+- **Neon Postgres** via Vercel Marketplace
+- **Drizzle ORM** for database access
+- **shadcn/ui** + Tailwind CSS v4 for the UI
+- **Server-Sent Events** for real-time streaming
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Architecture
+
+```
+Browser                          Next.js / Workflow              Anthropic
+  |                                |                               |
+  |  POST /api/session             |  sessions.create()            |
+  |------------------------------->|------------------------------>|
+  |  { id, runId }                 |  start(sessionWorkflow)       |
+  |<-------------------------------|                               |
+  |                                |                               |
+  |  GET /api/readable/{runId}     |  sendMessage (step)           |
+  |------------------------------->|------------------------------>|
+  |  (SSE stream opens)            |                               |
+  |                                |  sleep("3s")                  |
+  |                                |  pollAndStream (step)         |
+  |                                |------------------------------>|
+  |  data: { agent.message }       |  writer.write(event)          |
+  |<-------------------------------|                               |
+  |                                |  session.status_idle          |
+  |                                |  hook.create() (pauses)       |
+  |                                |                               |
+  |  POST /api/message             |  messageHook.resume()         |
+  |------------------------------->|  (workflow wakes up)           |
+```
+
+## Resources
+
+- [Claude Managed Agents docs](https://platform.claude.com/docs/en/managed-agents/overview)
+- [Vercel Workflow docs](https://vercel.com/docs/workflow)
+- [Full guide on Vercel](https://vercel.com/docs/guides/claude-managed-agents)
+- [Reference starter repo](https://github.com/vercel-labs/claude-managed-agents-starter)
